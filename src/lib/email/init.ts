@@ -1,5 +1,5 @@
-import {MailjetProvider} from "../../pkg/email/mailjet.js";
-import { NodeMailerProvider } from "../../pkg/email/nodeMailer.js";
+import {MailjetProvider} from "../../pkg/notification/mailjet.js";
+import { NodeMailerProvider } from "../../pkg/notification/nodeMailer.js";
 import {env} from "../config/env.js";
 
 export const mailjetProvider = new MailjetProvider({

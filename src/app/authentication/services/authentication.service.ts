@@ -9,7 +9,7 @@ import { cacheProvider } from '../../../lib/cache/init';
 import { generateOTPCode } from '../../../lib/utils/otp';
 import { toSeconds } from '../../../pkg/utils/time';
 import { nodemailerProvider } from '../../../lib/email/init';
-import { NodeMailerProvider } from '../../../pkg/email/nodeMailer';
+import { NodeMailerProvider } from '../../../pkg/notification/nodeMailer';
 import { verifyGoogleToken } from '../../../lib/utils/google-auth';
 import { Provider, Gender } from '../enum/enum';
 import jwt from 'jsonwebtoken';

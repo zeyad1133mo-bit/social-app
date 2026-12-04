@@ -28,15 +28,15 @@ export class NodeMailerProvider {
         this.fromEmail = config.fromEmail;
     }
 
-    async sendMail(email: string, subject: string, html: string) {
+    async sendMail(to: string, title: string, body: string) {
         await this.client.sendMail({
             from: {
                 name: this.fromName,
                 address: this.fromEmail,
             },
-            to: email,
-            subject: subject,
-            html: html,
+            to: to,
+            subject: title,
+            html: body,
         });
     }
 }

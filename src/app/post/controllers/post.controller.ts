@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import postService from '../services/post.service';
 
-class PostController {
+export class PostController {
     createPost = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const post = await postService.createPost(req.user.sub, req.body.content);

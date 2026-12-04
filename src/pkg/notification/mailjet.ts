@@ -20,16 +20,16 @@ export class MailjetProvider {
         this.fromEmail = config.fromEmail;
     }
 
-    async sendMail(email: string, subject: string, html: string) {
+    async sendMail(to: string, title: string, body: string) {
 
         await this.client.post('send', {version: 'v3.1'}).request({
             Messages: [{
                 From: {
                     Email: this.fromEmail, Name: this.fromName,
                 }, To: [{
-                    Email: email,
-                },], Subject: subject,
-                HTMLPart: html
+                    Email: to,
+                },], Subject: title,
+                HTMLPart: body
             },],
         });
     }

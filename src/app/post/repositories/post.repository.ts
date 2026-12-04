@@ -3,7 +3,7 @@ import { IPost } from '../models/post.model';
 import { AbstractRepository } from '../../../lib/db/abstract.repository';
 
 
-class PostRepository extends AbstractRepository<IPost> {
+export class PostRepository extends AbstractRepository<IPost> {
 
     constructor() {
         super(Post);

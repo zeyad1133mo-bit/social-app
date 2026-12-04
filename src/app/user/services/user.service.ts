@@ -3,7 +3,6 @@ import { UpdateProfileDto } from "../dto/dto";
 import { userNotExist, cannotFollowYourself, alreadyFollowing, notFollowing } from "../error";
 import { ICloudProvider } from "../../../pkg/cloud/cloud.interface";
 import { s3CloudProvider } from "../../../lib/cloud/init"
-import * as fs from "node:fs";
 import { AppError } from "../../../lib/error/app-error";
 export class UserService {
     private readonly userRepository: UserRepository = userRepository;
@@ -123,7 +122,6 @@ export class UserService {
         return this.userRepository.searchUsers(query.trim());
     };
     uploadProfilePicture = async (file: Express.Multer.File, userId: string) => {
-        file.buffer = fs.readFileSync(file.path);
         const Key = await this.cloudProvider.uploadfile(file, `users/${userId}`);
         await this.userRepository.update({ _id: userId }, { profilePicturePath: Key }, {});
     };

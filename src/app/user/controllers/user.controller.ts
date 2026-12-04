@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../lib/error/app-error';
 import userService, { UserService } from '../services/user.service';
 
-class UserController {
+export class UserController {
     private userService: UserService;
 
     constructor() {
