@@ -1,15 +1,14 @@
+import { inject, injectable } from 'tsyringe';
 import {NextFunction, Request, Response} from "express";
-import authService, {AuthService} from "../services/authentication.service";
+import {AuthService} from "../services/authentication.service";
+import { TOKENS } from "../../../lib/di/tokens";
 
+@injectable()
+export class AuthController {
+    constructor(
+        @inject(TOKENS.AuthService) private readonly authService: AuthService,
+    ) {}
 
-class AuthController {
-    private authService: AuthService;
-
-    constructor() {
-        this.authService = authService;
-    }
-
-    
     register = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const user = await this.authService.register(req.body);
@@ -79,8 +78,6 @@ class AuthController {
         } catch (error) { next(error); }
     };
 }
-
-export default new AuthController();
 
 
 

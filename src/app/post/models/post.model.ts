@@ -15,7 +15,7 @@ const schema = new Schema<IPost>({
     commentsCount: { type: Number, default: 0 },
     reactionsCount: { type: Number, default: 0 },
     allowedComments: { type: Boolean, default: true }
-});
+}, { timestamps: true });
 
 
 export const Post = model<IPost>('Post', schema);

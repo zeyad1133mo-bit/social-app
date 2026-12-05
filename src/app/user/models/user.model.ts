@@ -26,6 +26,7 @@ const schema = new Schema<IUser>(
                 return this.provider === Provider.LOCAL;
             },
             trim: true,
+            select: false,
         },
         provider: {
             type: Number,

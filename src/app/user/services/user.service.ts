@@ -1,27 +1,36 @@
-import userRepository, { UserRepository } from "../repositories/user.repository";
+import { inject, injectable } from "tsyringe";
+import { UserRepository } from "../repositories/user.repository";
 import { UpdateProfileDto } from "../dto/dto";
 import { userNotExist, cannotFollowYourself, alreadyFollowing, notFollowing } from "../error";
 import { ICloudProvider } from "../../../pkg/cloud/cloud.interface";
-import { s3CloudProvider } from "../../../lib/cloud/init"
 import { AppError } from "../../../lib/error/app-error";
+import { TOKENS } from "../../../lib/di/tokens";
+import { NotificationService } from "../../notification/services/notification.service";
+import { NotificationType } from "../../notification/models/notification.model";
+import { withVersionedCache, invalidateCache } from "../../../lib/cache/versioned-cache";
+
+@injectable()
 export class UserService {
-    private readonly userRepository: UserRepository = userRepository;
-    private readonly cloudProvider: ICloudProvider = s3CloudProvider;
+    constructor(
+        @inject(TOKENS.UserRepository) private readonly userRepository: UserRepository,
+        @inject(TOKENS.CloudinaryProvider) private readonly cloudProvider: ICloudProvider,
+        @inject(TOKENS.NotificationService) private readonly notificationService: NotificationService,
+    ) {}
     // get profile
-    getProfile = async (profileId: string, viewrId: string) => {
-        // 1. check user existence
-        const user = await this.userRepository.findById(profileId);
-        // 1.1 if not exist >> throw error
-        if (!user) throw userNotExist;
+    getProfile = async (profileId: string, viewrId: string) =>
+        withVersionedCache('profile', `${profileId}:${viewrId}`, 30, async () => {
+            // 1. check user existence
+            const user = await this.userRepository.findById(profileId);
+            // 1.1 if not exist >> throw error
+            if (!user) throw userNotExist;
 
-        const isSelf = profileId === viewrId;
-        const isFollower = (user.followers ?? []).some((id) => id.toString() === viewrId);
-        if (user.isPrivate && !isSelf && !isFollower) {
-            return { _id: user._id, userName: user.userName, isPrivate: true };
-        }
-        return user;
-
-    };
+            const isSelf = profileId === viewrId;
+            const isFollower = (user.followers ?? []).some((id) => id.toString() === viewrId);
+            if (user.isPrivate && !isSelf && !isFollower) {
+                return { _id: user._id, userName: user.userName, isPrivate: true };
+            }
+            return user;
+        });
 
     // update profile
     updateProfile = async (userId: string, data: UpdateProfileDto) => {
@@ -29,6 +38,7 @@ export class UserService {
         const user = await this.userRepository.updateById(userId, data);
         // 1.1 if not exist >> throw error
         if (!user) throw userNotExist;
+        await invalidateCache('profile');
         return user;
     };
 
@@ -38,6 +48,7 @@ export class UserService {
         const user = await this.userRepository.deleteById(userId);
         // 1.1 if not exist >> throw error
         if (!user) throw userNotExist;
+        await invalidateCache('profile');
         return user;
     };
 
@@ -60,6 +71,20 @@ export class UserService {
 
         // 5. follow user
         await this.userRepository.follow(followerId, followingId);
+        await invalidateCache('feed');
+        await invalidateCache('profile');
+
+        // 6. notify the followed user
+        await this.notificationService
+            .createNotification({
+                recipientId: followingId,
+                senderId: followerId,
+                type: NotificationType.FOLLOW,
+                targetId: followerId,
+                targetType: 'User',
+            })
+            .catch((error) => console.error('Failed to create follow notification', error));
+
         return { followed: true };
     };
 
@@ -82,6 +107,8 @@ export class UserService {
 
         // 5. unfollow user
         await this.userRepository.unfollow(followerId, followingId);
+        await invalidateCache('feed');
+        await invalidateCache('profile');
         return { unfollowed: true };
 
     };
@@ -124,21 +151,22 @@ export class UserService {
     uploadProfilePicture = async (file: Express.Multer.File, userId: string) => {
         const Key = await this.cloudProvider.uploadfile(file, `users/${userId}`);
         await this.userRepository.update({ _id: userId }, { profilePicturePath: Key }, {});
+        await invalidateCache('profile');
     };
      generatePresingerUrl = async (file: Partial<Express.Multer.File>, userId: string) =>{
-        return await this.cloudProvider.uploadfile(file, `users/${userId}`);
+        return await this.cloudProvider.generatePresingerUrl(file, `users/${userId}`);
      }
     deleteProfilePicture = async (userId: string) => {
-        const user = await userRepository.getOne({ _id: userId });
+        const user = await this.userRepository.getOne({ _id: userId });
         if (!user?.profilePicturePath) {
             throw new AppError(' Profile pic not found ', 404)
         }
         await this.cloudProvider.deleteFile(user?.profilePicturePath as string);
         await this.userRepository.update({ _id: userId }, { $unset: { profilePicturePath:''} }, {})
+        await invalidateCache('profile');
     }
 
 
 }
 
 
-export default new UserService();

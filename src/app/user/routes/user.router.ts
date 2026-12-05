@@ -1,22 +1,28 @@
 import { Router } from 'express';
-import userController from '../controllers/user.controller';
+import container from '../../../lib/di/container';
+import { UserController } from '../controllers/user.controller';
+import { TOKENS } from '../../../lib/di/tokens';
 import { authGuard } from '../../../lib/auth/authGuard';
 import { multerUploadSingle } from '../../../lib/media/multer';
+import { validateBody, validateQuery } from '../../../lib/validation/middleware';
+import { updateProfileSchema, presignedUrlSchema, searchQuerySchema } from '../validation/user.schema';
 
 export const userRouter = Router();
 
+const userController = container.resolve<UserController>(TOKENS.UserController);
+
 userRouter.get('/me', authGuard, userController.getProfile);
-userRouter.patch('/me', authGuard, userController.updateProfile);
+userRouter.patch('/me', authGuard, validateBody(updateProfileSchema), userController.updateProfile);
 userRouter.delete('/me', authGuard, userController.deleteAccount);
 userRouter.get('/suggestions', authGuard, userController.getSuggestions);
-userRouter.get('/search', authGuard, userController.searchUsers);
+userRouter.get('/search', authGuard, validateQuery(searchQuerySchema), userController.searchUsers);
 userRouter.post('/:id/follow', authGuard, userController.followUser);
 userRouter.post('/:id/unfollow', authGuard, userController.unfollowUser);
 userRouter.get('/:id/followers', authGuard, userController.getFollowers);
 userRouter.get('/:id/following', authGuard, userController.getFollowing);
 
 userRouter.post('/me/profile-picture', authGuard, multerUploadSingle('file'), userController.uploadProfilePicture);
-userRouter.post('/profile-picture/presigned-url', authGuard, userController.generatePresingerUrl);
+userRouter.post('/profile-picture/presigned-url', authGuard, validateBody(presignedUrlSchema), userController.generatePresingerUrl);
 userRouter.delete('/delete-profile-picture', authGuard, userController.deleteProfilePicture);
 
 userRouter.get('/:id', authGuard, userController.getUserProfile);

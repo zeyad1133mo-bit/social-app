@@ -1,15 +1,30 @@
 import {Router} from "express";
-import authController from "../controllers/authentication.controller";
+import container from "../../../lib/di/container";
+import { AuthController } from "../controllers/authentication.controller";
+import { TOKENS } from "../../../lib/di/tokens";
 import { authGuard } from "../../../lib/auth/authGuard";
+import { validateBody } from "../../../lib/validation/middleware";
+import {
+    registerSchema,
+    verifySchema,
+    sendOtpSchema,
+    loginSchema,
+    verify2StepSchema,
+    resetPasswordSchema,
+    googleLoginSchema,
+    refreshTokenSchema,
+} from "../validation/authentication.schema";
 
 export const authRouter = Router();
 
-authRouter.post('/register', authController.register);
-authRouter.post('/verify',  authController.verifyAccount);
-authRouter.post('/send-otp', authController.sendOtp);
-authRouter.post('/login', authController.login);
-authRouter.post('/login/verify-2step',authController.verify2Step);
-authRouter.post('/reset-password', authController.resetPassword);
-authRouter.post('/google',authController.googleLogin);
-authRouter.post('/refresh-token', authController.refreshToken);
+const authController = container.resolve<AuthController>(TOKENS.AuthController);
+
+authRouter.post('/register', validateBody(registerSchema), authController.register);
+authRouter.post('/verify', validateBody(verifySchema), authController.verifyAccount);
+authRouter.post('/send-otp', validateBody(sendOtpSchema), authController.sendOtp);
+authRouter.post('/login', validateBody(loginSchema), authController.login);
+authRouter.post('/login/verify-2step', validateBody(verify2StepSchema), authController.verify2Step);
+authRouter.post('/reset-password', validateBody(resetPasswordSchema), authController.resetPassword);
+authRouter.post('/google', validateBody(googleLoginSchema), authController.googleLogin);
+authRouter.post('/refresh-token', validateBody(refreshTokenSchema), authController.refreshToken);
 authRouter.post('/logout', authGuard, authController.logout);

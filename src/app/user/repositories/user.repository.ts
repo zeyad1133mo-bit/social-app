@@ -1,9 +1,11 @@
+import { injectable } from 'tsyringe';
 import { User } from '../models/user.model';
 import { IUser } from '../../../lib/interface/interface';
 import { AbstractRepository } from '../../../lib/db/abstract.repository';
 import { UserDocument } from '../models/user.model';
 
 
+@injectable()
 export class UserRepository extends AbstractRepository<IUser> {
 
     constructor() {
@@ -69,6 +71,3 @@ export class UserRepository extends AbstractRepository<IUser> {
     }
 
 }
-
-
-export default new UserRepository();

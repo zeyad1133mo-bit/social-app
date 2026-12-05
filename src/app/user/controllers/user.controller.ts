@@ -1,13 +1,14 @@
+import { inject, injectable } from 'tsyringe';
 import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../lib/error/app-error';
-import userService, { UserService } from '../services/user.service';
+import { UserService } from '../services/user.service';
+import { TOKENS } from '../../../lib/di/tokens';
 
+@injectable()
 export class UserController {
-    private userService: UserService;
-
-    constructor() {
-        this.userService = userService;
-    }
+    constructor(
+        @inject(TOKENS.UserService) private readonly userService: UserService,
+    ) {}
 
     getProfile = async (req: Request, res: Response, next: NextFunction) => {
         try {
@@ -110,9 +111,8 @@ export class UserController {
 
     generatePresingerUrl = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            if (!req.file) throw new AppError('No file uploaded', 400);
-            const {contentType,fileName} = req.body
-           fileName
+            const { contentType, fileName } = req.body ?? {};
+            if (!contentType || !fileName) throw new AppError('contentType and fileName are required', 400);
             const url = await this.userService.generatePresingerUrl(
                 {
                     mimetype: contentType,
@@ -138,4 +138,4 @@ export class UserController {
     }
 }
 
-export default new UserController();
+

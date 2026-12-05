@@ -1,8 +1,11 @@
+import { injectable } from 'tsyringe';
+import { Types } from 'mongoose';
 import { Post } from '../models/post.model';
 import { IPost } from '../models/post.model';
 import { AbstractRepository } from '../../../lib/db/abstract.repository';
 
 
+@injectable()
 export class PostRepository extends AbstractRepository<IPost> {
 
     constructor() {
@@ -27,6 +30,16 @@ export class PostRepository extends AbstractRepository<IPost> {
         return Post.find().sort({ createdAt: -1 });
     }
 
+    async findFeed(userIds: Types.ObjectId[], page: number, limit: number) {
+        const skip = (page - 1) * limit;
+        const filter = { userId: { $in: userIds } };
+        const [posts, total] = await Promise.all([
+            Post.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+            Post.countDocuments(filter),
+        ]);
+        return { posts, total, page, limit, totalPages: Math.ceil(total / limit) };
+    }
+
     async deleteById(postId: string) {
         return Post.findByIdAndDelete(postId);
     }
@@ -41,5 +54,3 @@ export class PostRepository extends AbstractRepository<IPost> {
 
 
 }
-
-export default new PostRepository();

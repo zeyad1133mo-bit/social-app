@@ -1,14 +1,17 @@
+import { injectable } from 'tsyringe';
 import {User} from '../../user/models/user.model';
 import {IUser} from '../../../lib/interface/interface';
 import {AbstractRepository} from '../../../lib/db/abstract.repository';
 
+@injectable()
 export class AuthRepository extends AbstractRepository<IUser> {
     constructor() {
         super(User);
     }
 
     async findByEmail(email: string){
-        return this.getOne({ email });
+        // password is select:false on the model, login needs it explicitly
+        return User.findOne({ email }).select('+password');
     }
 
     async checkUserExistByEmail(email: string){
@@ -23,5 +26,3 @@ export class AuthRepository extends AbstractRepository<IUser> {
         return this.create(data);
     }
 }
-
-export default new AuthRepository();

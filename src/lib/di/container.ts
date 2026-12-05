@@ -1,11 +1,20 @@
+import "reflect-metadata";
 import { container } from "tsyringe";
 import { UserService } from "../../app/user/services/user.service";
 import { UserController } from "../../app/user/controllers/user.controller";
 import { UserRepository } from "../../app/user/repositories/user.repository";
+import { AuthService } from "../../app/authentication/services/authentication.service";
+import { AuthController } from "../../app/authentication/controllers/authentication.controller";
+import { AuthRepository } from "../../app/authentication/repositories/authentication.repository";
 import { PostService } from "../../app/post/services/post.service";
 import { PostController } from "../../app/post/controllers/post.controller";
 import { PostRepository } from "../../app/post/repositories/post.repository";
-import { FirebaseProvider } from "../../pkg/notification/firebase";
+import { CommentService } from "../../app/comment/services/comment.service";
+import { CommentController } from "../../app/comment/controllers/comment.controller";
+import { CommentRepository } from "../../app/comment/repositories/comment.repository";
+import { NotificationService } from "../../app/notification/services/notification.service";
+import { NotificationController } from "../../app/notification/controllers/notification.controller";
+import { NotificationRepository } from "../../app/notification/repositories/notification.repository";
 import { s3CloudProvider } from "../cloud/init";
 import { cacheProvider } from "../cache/init";
 import { mailjetProvider, nodemailerProvider } from "../email/init";
@@ -16,28 +25,35 @@ import { TOKENS } from "./tokens";
 // Service
 container.registerSingleton(TOKENS.UserService, UserService);
 container.registerSingleton(TOKENS.PostService, PostService);
+container.registerSingleton(TOKENS.AuthService, AuthService);
+container.registerSingleton(TOKENS.CommentService, CommentService);
+container.registerSingleton(TOKENS.NotificationService, NotificationService);
 
 
 
 // Controller 
 container.registerSingleton(TOKENS.UserController, UserController);
 container.registerSingleton(TOKENS.PostController, PostController);
+container.registerSingleton(TOKENS.AuthController, AuthController);
+container.registerSingleton(TOKENS.CommentController, CommentController);
+container.registerSingleton(TOKENS.NotificationController, NotificationController);
 
 
 
 // Repository
 container.registerSingleton(TOKENS.UserRepository,UserRepository);
 container.registerSingleton(TOKENS.PostRepository,PostRepository);
+container.registerSingleton(TOKENS.AuthRepository,AuthRepository);
+container.registerSingleton(TOKENS.CommentRepository,CommentRepository);
+container.registerSingleton(TOKENS.NotificationRepository,NotificationRepository);
 
 
 
 // utils
-container.registerSingleton(TOKENS.NotificationProvider, FirebaseProvider);
 container.registerInstance(TOKENS.CloudinaryProvider, s3CloudProvider);
 container.registerInstance(TOKENS.CacheProvider, cacheProvider);
 container.registerInstance(TOKENS.MailProvider, mailjetProvider);
 container.registerInstance(TOKENS.NodemailerProvider, nodemailerProvider);
-container.registerSingleton(TOKENS.FirebaseProvider, FirebaseProvider);
 
 
 

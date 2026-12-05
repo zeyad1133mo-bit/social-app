@@ -1,10 +1,17 @@
+import { inject, injectable } from 'tsyringe';
 import { NextFunction, Request, Response } from 'express';
-import commentService from '../services/comment.service';
+import { CommentService } from '../services/comment.service';
+import { TOKENS } from '../../../lib/di/tokens';
 
-class CommentController {
+@injectable()
+export class CommentController {
+    constructor(
+        @inject(TOKENS.CommentService) private readonly commentService: CommentService,
+    ) {}
+
     createComment = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comment = await commentService.createComment(
+            const comment = await this.commentService.createComment(
                 req.params.postId as string,
                 req.user.sub,
                 req.body.content
@@ -17,7 +24,7 @@ class CommentController {
 
     getComments = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comments = await commentService.getComments(req.params.postId as string);
+            const comments = await this.commentService.getComments(req.params.postId as string);
             res.json({ success: true, data: comments });
         } catch (error) {
             next(error);
@@ -26,7 +33,7 @@ class CommentController {
 
     getCommentById = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comment = await commentService.getCommentById(req.params.id as string);
+            const comment = await this.commentService.getCommentById(req.params.id as string);
             res.json({ success: true, data: comment });
         } catch (error) {
             next(error);
@@ -35,7 +42,7 @@ class CommentController {
 
     updateComment = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comment = await commentService.updateComment(
+            const comment = await this.commentService.updateComment(
                 req.params.id as string,
                 req.user.sub,
                 req.body.content
@@ -48,12 +55,10 @@ class CommentController {
 
     deleteComment = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comment = await commentService.deleteComment(req.params.id as string, req.user.sub);
+            const comment = await this.commentService.deleteComment(req.params.id as string, req.user.sub);
             res.json({ success: true, data: comment });
         } catch (error) {
             next(error);
         }
     };
 }
-
-export default new CommentController();

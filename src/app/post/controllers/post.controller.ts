@@ -1,10 +1,17 @@
+import { inject, injectable } from 'tsyringe';
 import { NextFunction, Request, Response } from 'express';
-import postService from '../services/post.service';
+import { PostService } from '../services/post.service';
+import { TOKENS } from '../../../lib/di/tokens';
 
+@injectable()
 export class PostController {
+    constructor(
+        @inject(TOKENS.PostService) private readonly postService: PostService,
+    ) {}
+
     createPost = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const post = await postService.createPost(req.user.sub, req.body.content);
+            const post = await this.postService.createPost(req.user.sub, req.body.content);
             res.status(201).json({ success: true, data: post });
         } catch (error) {
             next(error);
@@ -13,8 +20,10 @@ export class PostController {
 
     getPosts = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const posts = await postService.getPosts(req.user.sub);
-            res.json({ success: true, data: posts });
+            const page = Math.max(1, Number(req.query.page) || 1);
+            const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+            const feed = await this.postService.getPosts(req.user.sub, page, limit);
+            res.json({ success: true, data: feed });
         } catch (error) {
             next(error);
         }
@@ -22,7 +31,7 @@ export class PostController {
 
     getPostsByUser = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const posts = await postService.getPostsByUser(req.params.id as string);
+            const posts = await this.postService.getPostsByUser(req.params.id as string);
             res.json({ success: true, data: posts });
         } catch (error) {
             next(error);
@@ -30,23 +39,17 @@ export class PostController {
     };
 
     getPostById = async (req: Request, res: Response, next: NextFunction) => {
-
         try {
-            const post = await postService.getPostById(req.params.id as string);
-            res.json({
-                success: true,
-                data: post
-            })
+            const post = await this.postService.getPostById(req.params.id as string);
+            res.json({ success: true, data: post });
         } catch (error) {
-            next(error)
+            next(error);
         }
-
-
-    }
+    };
 
     updatePost = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const post = await postService.updatePost(
+            const post = await this.postService.updatePost(
                 req.params.id as string,
                 req.user.sub,
                 req.body.content
@@ -59,12 +62,10 @@ export class PostController {
 
     deletePost = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const post = await postService.deletePost(req.params.id as string, req.user.sub);
+            const post = await this.postService.deletePost(req.params.id as string, req.user.sub);
             res.json({ success: true, data: post });
         } catch (error) {
             next(error);
         }
     };
 }
-
-export default new PostController();
