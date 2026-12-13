@@ -6,7 +6,15 @@ import { CommentRepository } from "../repositories/comment.repository";
 import { NotificationService } from "../../notification/services/notification.service";
 import { NotificationType } from "../../notification/models/notification.model";
 import { TOKENS } from "../../../lib/di/tokens";
-import { withVersionedCache, invalidateCache } from "../../../lib/cache/versioned-cache";
+import {
+    commentNotFound,
+    notCommentOwner,
+    notAllowedToDeleteComment,
+    commentsDisabled,
+    invalidParentComment,
+} from "../errors";
+import { postNotFound } from "../../post/errors";
+import { invalidateCache } from "../../../lib/cache/versioned-cache";
 
 @injectable()
 export class CommentService {
@@ -16,66 +24,107 @@ export class CommentService {
         @inject(TOKENS.NotificationService) private readonly notificationService: NotificationService,
     ) {}
 
-    createComment = async (postId: string, userId: string, content: string) => {
+    createComment = async (postId: string, userId: string, content: string, parentId?: string) => {
         if (!content?.trim()) throw new AppError('Comment content is required', 400);
+
         const post = await this.postRepository.findById(postId);
-        if (!post) throw new AppError('Post not found', 404);
-        if (!post.allowedComments) throw new AppError('Comments are not allowed on this post', 403);
+        if (!post) throw postNotFound;
+
+        if (!post.allowedComments) throw commentsDisabled;
+
+        let parent = null;
+        if (parentId) {
+            parent = await this.commentRepository.findById(parentId);
+            if (!parent || parent.postId.toString() !== postId) throw invalidParentComment;
+        }
 
         const comment = await this.commentRepository.create({
             postId: new Types.ObjectId(postId),
             userId: new Types.ObjectId(userId),
             content: content.trim(),
+            parentId: parent ? parent._id : null,
+            reactionsCount: 0,
         });
+
         await this.postRepository.incrementCommentsCount(postId);
         await invalidateCache('feed');
 
-        // notify the post owner (skipped automatically if I comment on my own post)
+        const recipientId = parent ? parent.userId.toString() : post.userId.toString();
         await this.notificationService
             .createNotification({
-                recipientId: post.userId.toString(),
+                recipientId,
                 senderId: userId,
-                type: NotificationType.COMMENT,
-                targetId: postId,
-                targetType: 'Post',
+                type: parent ? NotificationType.REPLY : NotificationType.COMMENT,
+                targetId: comment._id.toString(),
+                targetType: 'Comment',
             })
             .catch((error) => console.error('Failed to create comment notification', error));
 
         return comment;
     };
 
-    getComments = async (postId: string) => {
+    getPostComments = async (postId: string, page: number, limit: number) => {
         const post = await this.postRepository.findById(postId);
-        if (!post) throw new AppError('Post not found', 404);
-        return this.commentRepository.findByPostId(postId);
+        if (!post) throw postNotFound;
+
+        const result = await this.commentRepository.findByPostId(postId, page, limit);
+        const commentsWithReplies = await Promise.all(
+            result.comments.map(async (comment) => {
+                const repliesResult = await this.commentRepository.findReplies(comment._id.toString(), 1, 10);
+                return {
+                    ...comment.toObject(),
+                    replies: repliesResult.replies,
+                };
+            })
+        );
+
+        return {
+            comments: commentsWithReplies,
+            total: result.total,
+            page: result.page,
+            limit: result.limit,
+            totalPages: result.totalPages,
+        };
+    };
+
+    getReplies = async (commentId: string, page: number, limit: number) => {
+        const comment = await this.commentRepository.findById(commentId);
+        if (!comment) throw commentNotFound;
+        return this.commentRepository.findReplies(commentId, page, limit);
     };
 
     getCommentById = async (commentId: string) => {
         const comment = await this.commentRepository.findById(commentId);
-        if (!comment) throw new AppError('Comment not found', 404);
+        if (!comment) throw commentNotFound;
         return comment;
     };
 
     updateComment = async (commentId: string, userId: string, content: string) => {
         if (!content?.trim()) throw new AppError('Comment content is required', 400);
         const comment = await this.commentRepository.findById(commentId);
-        if (!comment) throw new AppError('Comment not found', 404);
-        if (comment.userId.toString() !== userId) throw new AppError('Not allowed to update this comment', 403);
+        if (!comment) throw commentNotFound;
+        if (comment.userId.toString() !== userId) throw notCommentOwner;
         return this.commentRepository.updateById(commentId, content.trim());
     };
 
     deleteComment = async (commentId: string, userId: string) => {
         const comment = await this.commentRepository.findById(commentId);
-        if (!comment) throw new AppError('Comment not found', 404);
+        if (!comment) throw commentNotFound;
 
         const post = await this.postRepository.findById(comment.postId.toString());
         const isCommentOwner = comment.userId.toString() === userId;
         const isPostOwner = post?.userId.toString() === userId;
-        if (!isCommentOwner && !isPostOwner) throw new AppError('Not allowed to delete this comment', 403);
+        if (!isCommentOwner && !isPostOwner) throw notAllowedToDeleteComment;
 
-        const deleted = await this.commentRepository.deleteById(commentId);
-        await this.postRepository.decrementCommentsCount(comment.postId.toString());
+        const allDescendantIds = await this.commentRepository.getAllDescendantIds(commentId);
+        const allIds = [commentId, ...allDescendantIds];
+        const deletedCount = await this.commentRepository.deleteManyByIds(allIds);
+
+        await this.postRepository.decrementCommentsCount(comment.postId.toString(), deletedCount);
         await invalidateCache('feed');
-        return deleted;
+
+        await this.notificationService.deleteByTargets(allIds).catch(() => {});
+
+        return { deletedCount };
     };
 }

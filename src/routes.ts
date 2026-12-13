@@ -10,5 +10,5 @@ export const router = Router();
 router.use('/auth', authRouter);
 router.use('/users', userRouter);
 router.use('/posts', postRouter);
-router.use('/comments', commentRouter);
+router.use('/comment', commentRouter);
 router.use('/notifications', notificationRouter);

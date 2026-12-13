@@ -9,12 +9,13 @@ export class CommentController {
         @inject(TOKENS.CommentService) private readonly commentService: CommentService,
     ) {}
 
-    createComment = async (req: Request, res: Response, next: NextFunction) => {
+    create = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const comment = await this.commentService.createComment(
-                req.params.postId as string,
+                req.body.postId as string,
                 req.user.sub,
-                req.body.content
+                req.body.content,
+                req.body.parentId
             );
             res.status(201).json({ success: true, data: comment });
         } catch (error) {
@@ -22,16 +23,29 @@ export class CommentController {
         }
     };
 
-    getComments = async (req: Request, res: Response, next: NextFunction) => {
+    getByPost = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comments = await this.commentService.getComments(req.params.postId as string);
-            res.json({ success: true, data: comments });
+            const page = Math.max(1, Number(req.query.page) || 1);
+            const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+            const result = await this.commentService.getPostComments(req.params.postId as string, page, limit);
+            res.json({ success: true, data: result });
         } catch (error) {
             next(error);
         }
     };
 
-    getCommentById = async (req: Request, res: Response, next: NextFunction) => {
+    getReplies = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const page = Math.max(1, Number(req.query.page) || 1);
+            const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+            const result = await this.commentService.getReplies(req.params.id as string, page, limit);
+            res.json({ success: true, data: result });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getOne = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const comment = await this.commentService.getCommentById(req.params.id as string);
             res.json({ success: true, data: comment });
@@ -40,7 +54,7 @@ export class CommentController {
         }
     };
 
-    updateComment = async (req: Request, res: Response, next: NextFunction) => {
+    update = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const comment = await this.commentService.updateComment(
                 req.params.id as string,
@@ -53,10 +67,10 @@ export class CommentController {
         }
     };
 
-    deleteComment = async (req: Request, res: Response, next: NextFunction) => {
+    remove = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const comment = await this.commentService.deleteComment(req.params.id as string, req.user.sub);
-            res.json({ success: true, data: comment });
+            const result = await this.commentService.deleteComment(req.params.id as string, req.user.sub);
+            res.json({ success: true, data: result });
         } catch (error) {
             next(error);
         }

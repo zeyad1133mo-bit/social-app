@@ -3,6 +3,7 @@ import { model, Schema, Types } from 'mongoose';
 export enum NotificationType {
     FOLLOW = 'FOLLOW',
     COMMENT = 'COMMENT',
+    REPLY = 'REPLY',
 }
 
 export type NotificationTargetType = 'Post' | 'Comment' | 'User';

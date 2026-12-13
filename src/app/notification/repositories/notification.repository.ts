@@ -38,4 +38,8 @@ export class NotificationRepository extends AbstractRepository<INotification> {
     async countUnread(recipientId: string) {
         return Notification.countDocuments({ recipient_id: recipientId, is_read: false });
     }
+
+    async deleteByTargets(targetIds: string[]) {
+        return Notification.deleteMany({ target_id: { $in: targetIds } });
+    }
 }

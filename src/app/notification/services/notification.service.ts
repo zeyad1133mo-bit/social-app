@@ -30,7 +30,10 @@ export class NotificationService {
                 return { title: 'New follower', body: 'Someone started following you' };
             case NotificationType.COMMENT:
                 return { title: 'New comment', body: 'Someone commented on your post' };
+            case NotificationType.REPLY:
+                return { title: 'New reply', body: 'Someone replied to your comment' };
         }
+        return { title: 'Notification', body: 'You have a new notification' };
     }
 
     // used by other modules (follow, comment, ...)
@@ -72,4 +75,6 @@ export class NotificationService {
     markAllAsRead = async (userId: string) => this.notificationRepository.markAllAsRead(userId);
 
     getUnreadCount = async (userId: string) => this.notificationRepository.countUnread(userId);
+
+    deleteByTargets = async (targetIds: string[]) => this.notificationRepository.deleteByTargets(targetIds);
 }

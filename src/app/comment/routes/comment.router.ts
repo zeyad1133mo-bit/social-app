@@ -4,14 +4,15 @@ import { CommentController } from '../controllers/comment.controller';
 import { TOKENS } from '../../../lib/di/tokens';
 import { authGuard } from '../../../lib/auth/authGuard';
 import { validateBody } from '../../../lib/validation/middleware';
-import { createCommentSchema, updateCommentSchema } from '../validation/validation';
+import { createCommentSchema, updateCommentSchema } from '../dto/comment.dto';
 
 export const commentRouter = Router();
 
 const commentController = container.resolve<CommentController>(TOKENS.CommentController);
 
-commentRouter.post('/:postId/comments', authGuard, validateBody(createCommentSchema), commentController.createComment);
-commentRouter.get('/:postId/comments', authGuard, commentController.getComments);
-commentRouter.get('/:id', authGuard, commentController.getCommentById);
-commentRouter.patch('/:id', authGuard, validateBody(updateCommentSchema), commentController.updateComment);
-commentRouter.delete('/:id', authGuard, commentController.deleteComment);
+commentRouter.post('/', authGuard, validateBody(createCommentSchema), commentController.create);
+commentRouter.get('/post/:postId', authGuard, commentController.getByPost);
+commentRouter.get('/:id/replies', authGuard, commentController.getReplies);
+commentRouter.get('/:id', authGuard, commentController.getOne);
+commentRouter.patch('/:id', authGuard, validateBody(updateCommentSchema), commentController.update);
+commentRouter.delete('/:id', authGuard, commentController.remove);

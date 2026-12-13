@@ -45,11 +45,15 @@ export class PostRepository extends AbstractRepository<IPost> {
     }
 
     async incrementCommentsCount(postId: string) {
-        return Post.findByIdAndUpdate(postId, { $inc: { commentsCount: 1 } });
+        return this.incrementCounter(postId, 'commentsCount', 1);
     }
 
-    async decrementCommentsCount(postId: string) {
-        return Post.findByIdAndUpdate(postId, { $inc: { commentsCount: -1 } });
+    async decrementCommentsCount(postId: string, amount = 1) {
+        return this.incrementCounter(postId, 'commentsCount', -amount);
+    }
+
+    async incrementCounter(postId: string, field: string, amount: number) {
+        return Post.findByIdAndUpdate(postId, { $inc: { [field]: amount } });
     }
 
 
