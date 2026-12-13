@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import {Provider, Gender} from '../../app/authentication/enum/enum';
+import {Provider, Gender} from '../../authentication/enum/enum';
 
 export interface IUser {
     userName: string;
@@ -13,4 +13,5 @@ export interface IUser {
     following?: Types.ObjectId[];
     isPrivate?: boolean;
     profilePicturePath?: string;
+    fcmToken?: string[];
 }

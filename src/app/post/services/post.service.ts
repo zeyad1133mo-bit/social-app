@@ -13,14 +13,14 @@ export class PostService {
         @inject(TOKENS.UserRepository) private readonly userRepository: UserRepository,
     ) {}
 
-    createPost = async (userId: string, content: string) => {
+    createPost = async (userId: string, content: string, allowedComments?: boolean) => {
         if (!content?.trim()) throw new AppError('Post content is required', 400);
         const post = await this.postRepository.create({
             content: content.trim(),
             userId: new Types.ObjectId(userId),
             commentsCount: 0,
             reactionsCount: 0,
-            allowedComments: true,
+            allowedComments: allowedComments ?? true,
         });
         await invalidateCache('feed');
         return post;
@@ -36,7 +36,11 @@ export class PostService {
             return this.postRepository.findFeed(userIds, page, limit);
         });
 
-    getPostsByUser = async (userId: string) => this.postRepository.findByUserId(userId);
+    getPostsByUser = async (userId: string) => {
+        const user = await this.userRepository.findById(userId);
+        if (!user) throw new AppError('User not found', 404);
+        return this.postRepository.findByUserId(userId);
+    };
 
     getPostById = async (postId: string) => {
         const post = await this.postRepository.findById(postId);
@@ -44,12 +48,15 @@ export class PostService {
         return post;
     };
 
-    updatePost = async (postId: string, userId: string, content: string) => {
-        if (!content?.trim()) throw new AppError('Post content is required', 400);
+    updatePost = async (postId: string, userId: string, data: { content?: string; allowedComments?: boolean }) => {
+        if (data.content !== undefined && !data.content.trim()) throw new AppError('Post content is required', 400);
         const post = await this.postRepository.findById(postId);
         if (!post) throw new AppError('Post not found', 404);
         if (post.userId.toString() !== userId) throw new AppError('Not allowed to update this post', 403);
-        const updated = await this.postRepository.updateById(postId, content.trim());
+        const updated = await this.postRepository.updateById(postId, {
+            ...(data.content !== undefined ? { content: data.content.trim() } : {}),
+            ...(data.allowedComments !== undefined ? { allowedComments: data.allowedComments } : {}),
+        });
         await invalidateCache('feed');
         return updated;
     };

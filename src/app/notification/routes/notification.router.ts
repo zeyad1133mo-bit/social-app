@@ -4,7 +4,7 @@ import { NotificationController } from '../controllers/notification.controller';
 import { TOKENS } from '../../../lib/di/tokens';
 import { authGuard } from '../../../lib/auth/authGuard';
 import { validateQuery } from '../../../lib/validation/middleware';
-import { paginationSchema } from '../../../lib/validation/pagination.schema';
+import { paginationSchema } from '../validation/validation';
 
 export const notificationRouter = Router();
 

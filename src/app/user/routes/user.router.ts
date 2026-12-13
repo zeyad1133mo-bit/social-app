@@ -5,7 +5,7 @@ import { TOKENS } from '../../../lib/di/tokens';
 import { authGuard } from '../../../lib/auth/authGuard';
 import { multerUploadSingle } from '../../../lib/media/multer';
 import { validateBody, validateQuery } from '../../../lib/validation/middleware';
-import { updateProfileSchema, presignedUrlSchema, searchQuerySchema } from '../validation/user.schema';
+import { updateProfileSchema, presignedUrlSchema, searchQuerySchema } from '../validation/validation';
 
 export const userRouter = Router();
 

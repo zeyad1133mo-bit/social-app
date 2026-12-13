@@ -1,4 +1,4 @@
-import { INotificationProvider } from "./notification.interface";
+import { INotificationProvider } from "./notification.interface.js";
 import {App, cert, initializeApp} from "firebase-admin/app"
 import { getMessaging,Message } from "firebase-admin/messaging";
 
@@ -12,16 +12,20 @@ this.client = initializeApp({
 });
 }
 
+// to => fcm token
+// title => 'welcome'
+// body => 'welcome to our app'
+
 async send(to: string, title: string, body: string): Promise<void>{
 const message : Message = {
     token: to,
     notification: {
         title,
+        body,
     }
 }
 await getMessaging(this.client).send(message)
 }
 }
-
 
 

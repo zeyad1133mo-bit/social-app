@@ -18,6 +18,7 @@ import { NotificationRepository } from "../../app/notification/repositories/noti
 import { s3CloudProvider } from "../cloud/init";
 import { cacheProvider } from "../cache/init";
 import { mailjetProvider, nodemailerProvider } from "../email/init";
+import { FirebaseProvider } from "../../pkg/notification/firebase";
 import { TOKENS } from "./tokens";
 
 
@@ -54,6 +55,7 @@ container.registerInstance(TOKENS.CloudinaryProvider, s3CloudProvider);
 container.registerInstance(TOKENS.CacheProvider, cacheProvider);
 container.registerInstance(TOKENS.MailProvider, mailjetProvider);
 container.registerInstance(TOKENS.NodemailerProvider, nodemailerProvider);
+container.registerSingleton(TOKENS.FirebaseProvider, FirebaseProvider);
 
 
 

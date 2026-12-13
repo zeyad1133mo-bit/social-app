@@ -1,6 +1,6 @@
 import { injectable } from 'tsyringe';
 import { User } from '../models/user.model';
-import { IUser } from '../../../lib/interface/interface';
+import { IUser } from '../interface/user.nterface';
 import { AbstractRepository } from '../../../lib/db/abstract.repository';
 import { UserDocument } from '../models/user.model';
 

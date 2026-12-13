@@ -1,6 +1,6 @@
 import {Schema} from 'mongoose';
 import {Provider, Gender} from '../../app/authentication/enum/enum';
-import {IUser} from '../interface/interface';
+import {IUser} from '../../app/user/interface/user.nterface';
 const schema = new Schema<IUser>({
   userName: {
     type: String,

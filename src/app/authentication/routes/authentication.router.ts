@@ -11,6 +11,8 @@ import {
     loginSchema,
     verify2StepSchema,
     resetPasswordSchema,
+    sendResetLinkSchema,
+    resetPasswordLinkSchema,
     googleLoginSchema,
     refreshTokenSchema,
 } from "../validation/authentication.schema";
@@ -25,6 +27,8 @@ authRouter.post('/send-otp', validateBody(sendOtpSchema), authController.sendOtp
 authRouter.post('/login', validateBody(loginSchema), authController.login);
 authRouter.post('/login/verify-2step', validateBody(verify2StepSchema), authController.verify2Step);
 authRouter.post('/reset-password', validateBody(resetPasswordSchema), authController.resetPassword);
+authRouter.post('/send-reset-link', validateBody(sendResetLinkSchema), authController.sendResetLink);
+authRouter.post('/reset-password-link', validateBody(resetPasswordLinkSchema), authController.resetPasswordWithLink);
 authRouter.post('/google', validateBody(googleLoginSchema), authController.googleLogin);
 authRouter.post('/refresh-token', validateBody(refreshTokenSchema), authController.refreshToken);
 authRouter.post('/logout', authGuard, authController.logout);

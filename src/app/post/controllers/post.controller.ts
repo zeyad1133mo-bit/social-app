@@ -11,7 +11,7 @@ export class PostController {
 
     createPost = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const post = await this.postService.createPost(req.user.sub, req.body.content);
+            const post = await this.postService.createPost(req.user.sub, req.body.content, req.body.allowedComments);
             res.status(201).json({ success: true, data: post });
         } catch (error) {
             next(error);
@@ -52,7 +52,7 @@ export class PostController {
             const post = await this.postService.updatePost(
                 req.params.id as string,
                 req.user.sub,
-                req.body.content
+                req.body
             );
             res.json({ success: true, data: post });
         } catch (error) {

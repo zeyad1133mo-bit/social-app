@@ -1,3 +1,3 @@
 import { JwtPayload } from "jsonwebtoken";
-import { IUser } from "../interface/interface";
+import { IUser } from "../../app/user/interface/user.nterface";
 export type TUserPayload = JwtPayload & Partial<IUser>;

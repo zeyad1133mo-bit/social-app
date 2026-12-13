@@ -1,10 +1,10 @@
 import { inject, injectable } from 'tsyringe';
-import { RegisterDto, LoginDto, SendOtpDto, VerifyOtpDto, ForgotPasswordDto } from '../dto/dto';
+import { RegisterDto, LoginDto, SendOtpDto, VerifyOtpDto, ForgotPasswordDto, SendResetLinkDto, ResetPasswordLinkDto } from '../dto/dto';
 import bcrypt from 'bcryptjs';
 import { AuthRepository } from '../repositories/authentication.repository';
 import { userAlreadyExist, userNotExist, userAlreadyVerified, userNotVerified } from '../../user/error';
-import { otpExpired, invalidCode, invalidPassword } from '../error';
-import { hashPassword, comparePassword, generateAccessToken, generateRefreshToken } from '../utils';
+import { otpExpired, invalidCode, invalidPassword, resetLinkExpired, invalidResetToken } from '../error';
+import { hashPassword, comparePassword, generateAccessToken, generateRefreshToken, generateResetToken } from '../utils';
 import { AppError } from '../../../lib/error/app-error';
 import { ICacheProvider } from '../../../pkg/cache/cache.interface';
 import { generateOTPCode } from '../../../lib/utils/otp';
@@ -12,16 +12,18 @@ import { toSeconds } from '../../../pkg/utils/time';
 import { NodeMailerProvider } from '../../../pkg/notification/nodeMailer';
 import { verifyGoogleToken } from '../../../lib/utils/google-auth';
 import { Provider, Gender } from '../enum/enum';
-import jwt from 'jsonwebtoken';
+import jwt, { JwtPayload } from 'jsonwebtoken';
 import { env } from '../../../lib/config/env';
 import { TUserPayload } from '../../../lib/types/userPayload.interface';
 import { TOKENS } from '../../../lib/di/tokens';
+
 
 @injectable()
 export class AuthService {
   private twoStepVerificationKey = '2-step-verification:';
   private sendOtpKey = 'otp:';
   private refreshTokenKey = 'refresh-token:';
+  private resetTokenKey = 'reset-link:';
 
   constructor(
     @inject(TOKENS.AuthRepository) private readonly userRepository: AuthRepository,
@@ -121,44 +123,56 @@ export class AuthService {
 
 
   login = async (loginDto: LoginDto) => {
-    const { email, password } = loginDto;
+    const { email, password, fcmToken } = loginDto;
     // check into cache
     const cachedAttempt = await this.cacheProvider.get(`${loginDto.email}:login`);
     if (cachedAttempt === '0') throw new AppError('you reach max tries', 429);
-    // 1. check user existence
-    const user = await this.userRepository.findByEmail(loginDto.email);// {} | null
 
-    // 1.1 not exist
-    if (!user) throw userNotExist;
-    // 1.2 not verified
-    if (user.isVerified === false) throw userNotVerified;
-    // 2. compare password
-    if (!user.password) throw invalidPassword;
-    const match = await comparePassword(loginDto.password, user.password);
-    if (!match) throw invalidPassword;
+    const decrementLoginAttempts = async () => {
+        const ttlRemaining = await this.cacheProvider.ttl(`${loginDto.email}:login`);
+        const attempts = Number(cachedAttempt ?? 5);
+        const ttl = ttlRemaining && ttlRemaining > 0 ? ttlRemaining : toSeconds(3, 'minutes');
+        await this.cacheProvider.set(`${loginDto.email}:login`, Math.max(0, attempts - 1), ttl);
+    };
 
-    if (user.twoStepVerification == true) {
-      const code = generateOTPCode();
-      await this.cacheProvider.set(`${this.twoStepVerificationKey}${loginDto.email}`, code, toSeconds(1, 'minutes'));
-      await this.mailProvider.sendMail(email, '2 step verification code', `<h3>your code is ${code}</h3>`)
-      return { twoStepRequired: true };
+    try {
+        // 1. check user existence
+        const user = await this.userRepository.findByEmail(loginDto.email);// {} | null
+
+        // 1.1 not exist
+        if (!user) throw userNotExist;
+        // 1.2 not verified
+        if (user.isVerified === false) throw userNotVerified;
+        // 2. compare password
+        if (!user.password) throw invalidPassword;
+        const match = await comparePassword(loginDto.password, user.password);
+        if (!match) throw invalidPassword;
+
+        if (fcmToken) {
+          await this.userRepository.addFcmToken(user._id.toString(), fcmToken);
+        }
+
+        if (user.twoStepVerification == true) {
+          const code = generateOTPCode();
+          await this.cacheProvider.set(`${this.twoStepVerificationKey}${loginDto.email}`, code, toSeconds(1, 'minutes'));
+          await this.mailProvider.sendMail(email, '2 step verification code', `<h3>your code is ${code}</h3>`)
+          return { twoStepRequired: true };
+        }
+
+        // 3. reset login attempts on success
+        await decrementLoginAttempts();
+
+        return this.issueTokens(user);
+    } catch (error) {
+        // decrement attempts on any failure
+        await decrementLoginAttempts();
+        throw error;
     }
-
-    // 3. generate access Token
-    const accessToken = generateAccessToken({ sub: user._id.toString(), userName: user.userName });
-    const refreshToken = generateRefreshToken({ sub: user._id.toString(), userName: user.userName });
-
-    const ttlRemaining = await this.cacheProvider.ttl(`${loginDto.email}:login`);
-    const attempts = Number(cachedAttempt ?? 5);
-    const ttl = ttlRemaining && ttlRemaining > 0 ? ttlRemaining : toSeconds(3, 'minutes');
-    await this.cacheProvider.set(`${loginDto.email}:login`, attempts - 1, ttl);
-
-    return this.issueTokens(user);
   }
 
   verifyCodeTwoStepVerification = async (verifyCodeTwoStepVerification: VerifyOtpDto) => {
     // 1. check user existence
-    const { email, code } = verifyCodeTwoStepVerification;
+    const { email, code, fcmToken } = verifyCodeTwoStepVerification;
     const user = await this.userRepository.findByEmail(verifyCodeTwoStepVerification.email);// {} | null
     // 1.1 if you don't exist >> error "User not exist."
     if (!user) throw userNotExist;
@@ -172,9 +186,10 @@ export class AuthService {
     // 2.2 otp stored into DB >> code not equal code stored >> error >> 'Invalid otp'
     if (cacheCode !== verifyCodeTwoStepVerification.code) throw invalidCode;
 
-    // 3. generate access Token
-    const accessToken = generateAccessToken({ id: user._id, name: user.userName });
-    const refreshToken = generateRefreshToken({ id: user._id, name: user.userName });
+    if (fcmToken) {
+      await this.userRepository.addFcmToken(user._id.toString(), fcmToken);
+    }
+
     // 4. delete otp from DB
     // await otpRepository.deleteOTPsByEmail(email);
     await this.cacheProvider.del(`${this.twoStepVerificationKey}${verifyCodeTwoStepVerification.email}`);
@@ -219,39 +234,83 @@ export class AuthService {
     await this.cacheProvider.del(`${this.sendOtpKey}${user._id.toString()}`)
   }
 
-  loginWithCGoogle = async (idToken: string) => {
-    // 1. verify idToken >> eofnasijdbgnuvseijdfbcgvhsiejfdbjebsfduhcgijbsehfijdcbgiseodbc
+  sendResetLink = async (dto: SendResetLinkDto) => {
+    const { email } = dto;
+    const user = await this.userRepository.findByEmail(email);
+    if (!user) throw userNotExist;
+
+    const token = generateResetToken({ sub: user._id.toString(), userName: user.userName });
+    await this.cacheProvider.set(`${this.resetTokenKey}${token}`, user._id.toString(), toSeconds(15, 'minutes'));
+
+    const resetUrl = `${env.google.webClientId ? 'https://app.socialapp.com' : 'http://localhost:3000'}/reset-password?token=${token}`;
+    await this.mailProvider.sendMail(
+        email,
+        'Reset your password',
+        `<h1>Password Reset</h1><p>Click <a href="${resetUrl}">here</a> to reset your password. This link expires in 15 minutes.</p>`
+    );
+
+    return { message: 'Reset link sent to your email' };
+  };
+
+  resetPasswordWithLink = async (dto: ResetPasswordLinkDto) => {
+    const { token, newPassword } = dto;
+
+    let payload: any;
+    try {
+        payload = jwt.verify(token, env.jwt.accessSecret) as JwtPayload;
+    } catch {
+        throw resetLinkExpired;
+    }
+
+    if (payload.purpose !== 'password-reset') throw invalidResetToken;
+
+    const userId = await this.cacheProvider.get(`${this.resetTokenKey}${token}`);
+    if (!userId) throw resetLinkExpired;
+
+    const user = await this.userRepository.getOne({ _id: userId });
+    if (!user) throw userNotExist;
+
+    const hashedPassword = await hashPassword(newPassword);
+    await this.userRepository.updateUserByEmail(user.email, { password: hashedPassword });
+
+    await this.cacheProvider.del(`${this.resetTokenKey}${token}`);
+
+    return { message: 'Password updated successfully' };
+  };
+
+  loginWithCGoogle = async (idToken: string, fcmToken?: string) => {
+    // 1. verify idToken
     const payload = await verifyGoogleToken(idToken);
     if (!payload?.email) throw new AppError('invalid google token', 403);
     // 2. check user exists
     const user = await this.userRepository.findByEmail(payload.email);
     // 3. if exists >> generate token
     if (user) {
-      return generateAccessToken({
-        id: user._id,
-        email: user.email,
-      });
+      if (fcmToken) {
+        await this.userRepository.addFcmToken(user._id.toString(), fcmToken);
+      }
+      return this.issueTokens(user);
     }
 
     // 4. if not exist create user >> generate Token
 
     const createdUser = await this.userRepository.createUser({
-      // _id: payload.id,
       userName: payload.name ?? payload.email,
       email: payload.email,
       password: '',
       gender: Gender.MALE,
       provider: Provider.GOOGLE,
       isVerified: true,
-    }); // 30%
-    return generateAccessToken({
-      id: createdUser._id,
-      email: createdUser.email,
+      fcmToken: fcmToken ? [fcmToken] : [],
     });
+    return this.issueTokens(createdUser);
   }
   // logout==>
-  logout = async (userId: string) => {
+  logout = async (userId: string, fcmToken?: string) => {
     await this.cacheProvider.del(`${this.refreshTokenKey}${userId}`);
+    if (fcmToken) {
+      await this.userRepository.removeFcmToken(userId, fcmToken);
+    }
   }
 
 
@@ -269,22 +328,4 @@ export class AuthService {
     await this.cacheProvider.del(`${this.refreshTokenKey}${payload.sub}`);
     return this.issueTokens({ _id: payload.sub, userName: payload.userName })
   }
-
-  // zod - joi - yup - class-validator
-
-  // let userName;
-  // userName.string().min(8).max(20).trim().lowercase().required();
-  // let userName;
-
-  // if (typeof userName !== 'string') throw new AppError('userName must be string', 400);
-  // if (userName.length < 8 || userName.length > 20) throw new AppError('userName must be at least 8 characters',400);
-
-
-
-
 }
-/*
-function hashPassword(password: any): any {
-    throw new Error('Function not implemented.');
-}
-*/

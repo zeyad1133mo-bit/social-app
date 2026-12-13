@@ -29,7 +29,17 @@ export class UserService {
             if (user.isPrivate && !isSelf && !isFollower) {
                 return { _id: user._id, userName: user.userName, isPrivate: true };
             }
-            return user;
+            return {
+                _id: user._id,
+                userName: user.userName,
+                email: user.email,
+                gender: user.gender,
+                isVerified: user.isVerified,
+                isPrivate: user.isPrivate,
+                profilePicturePath: user.profilePicturePath,
+                followers: user.followers ?? [],
+                following: user.following ?? [],
+            };
         });
 
     // update profile

@@ -13,16 +13,16 @@ export class PostRepository extends AbstractRepository<IPost> {
     }
 
     async findByUserId(userId: string) {
-        return Post.find({ userId: userId });
+        return Post.find({ userId: userId }).sort({ createdAt: -1 });
     }
 
     async findById(postId: string) {
         return Post.findById(postId);
     }
 
-    async updateById(postId: string, content: string) {
+    async updateById(postId: string, data: { content?: string; allowedComments?: boolean }) {
         return Post.findByIdAndUpdate(postId, {
-            content
+            $set: data
         }, { new: true, runValidators: true })
     }
     

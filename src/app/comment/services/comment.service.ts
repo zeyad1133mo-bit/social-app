@@ -6,6 +6,7 @@ import { CommentRepository } from "../repositories/comment.repository";
 import { NotificationService } from "../../notification/services/notification.service";
 import { NotificationType } from "../../notification/models/notification.model";
 import { TOKENS } from "../../../lib/di/tokens";
+import { withVersionedCache, invalidateCache } from "../../../lib/cache/versioned-cache";
 
 @injectable()
 export class CommentService {
@@ -19,6 +20,7 @@ export class CommentService {
         if (!content?.trim()) throw new AppError('Comment content is required', 400);
         const post = await this.postRepository.findById(postId);
         if (!post) throw new AppError('Post not found', 404);
+        if (!post.allowedComments) throw new AppError('Comments are not allowed on this post', 403);
 
         const comment = await this.commentRepository.create({
             postId: new Types.ObjectId(postId),
@@ -26,6 +28,7 @@ export class CommentService {
             content: content.trim(),
         });
         await this.postRepository.incrementCommentsCount(postId);
+        await invalidateCache('feed');
 
         // notify the post owner (skipped automatically if I comment on my own post)
         await this.notificationService
@@ -72,6 +75,7 @@ export class CommentService {
 
         const deleted = await this.commentRepository.deleteById(commentId);
         await this.postRepository.decrementCommentsCount(comment.postId.toString());
+        await invalidateCache('feed');
         return deleted;
     };
 }

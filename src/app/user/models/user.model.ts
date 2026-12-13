@@ -1,6 +1,6 @@
 import { model, Schema, HydratedDocument, Types } from 'mongoose';
 import { Provider, Gender } from '../../authentication/enum/enum';
-import { IUser } from '../../../lib/interface/interface';
+import { IUser } from '../interface/user.nterface';
 
 export type UserDocument = HydratedDocument<IUser>;
 
@@ -52,6 +52,10 @@ const schema = new Schema<IUser>(
         },
         profilePicturePath: {
             type: String,
+        },
+        fcmToken: {
+            type: [String],
+            default: [],
         },
         followers: [
             {
