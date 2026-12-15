@@ -1,13 +1,19 @@
 import { inject, injectable } from "tsyringe";
+import { Types } from "mongoose";
 import { UserRepository } from "../repositories/user.repository";
+import { RequestRepository } from "../repositories/request.repository";
+import { FriendListRepository } from "../repositories/friend-list.repository";
+import { BlockListRepository } from "../repositories/block-list.repository";
 import { UpdateProfileDto } from "../dto/dto";
 import { userNotExist, cannotFollowYourself, alreadyFollowing, notFollowing } from "../error";
 import { ICloudProvider } from "../../../pkg/cloud/cloud.interface";
 import { AppError } from "../../../lib/error/app-error";
 import { TOKENS } from "../../../lib/di/tokens";
+import { ICacheProvider } from "../../../pkg/cache/cache.interface";
 import { NotificationService } from "../../notification/services/notification.service";
 import { NotificationType } from "../../notification/models/notification.model";
 import { withVersionedCache, invalidateCache } from "../../../lib/cache/versioned-cache";
+import { toSeconds } from "../../../pkg/utils/time";
 
 @injectable()
 export class UserService {
@@ -15,6 +21,10 @@ export class UserService {
         @inject(TOKENS.UserRepository) private readonly userRepository: UserRepository,
         @inject(TOKENS.CloudinaryProvider) private readonly cloudProvider: ICloudProvider,
         @inject(TOKENS.NotificationService) private readonly notificationService: NotificationService,
+        @inject(TOKENS.RequestRepository) private readonly requestRepository: RequestRepository,
+        @inject(TOKENS.FriendListRepository) private readonly friendListRepository: FriendListRepository,
+        @inject(TOKENS.BlockListRepository) private readonly blockListRepository: BlockListRepository,
+        @inject(TOKENS.CacheProvider) private readonly cacheProvider: ICacheProvider,
     ) {}
     // get profile
     getProfile = async (profileId: string, viewrId: string) =>
@@ -121,6 +131,60 @@ export class UserService {
         await invalidateCache('profile');
         return { unfollowed: true };
 
+    };
+
+    // create friend request
+    createFriendRequest = async (senderId: string, receiverId: string) => {
+        // 1. check if user tries to send request to himself
+        if (senderId === receiverId) throw cannotFollowYourself;
+
+        // 2. check receiver existence
+        const receiverUser = await this.userRepository.findById(receiverId);
+        if (!receiverUser) throw userNotExist;
+
+        // 3. check sender existence
+        const senderUser = await this.userRepository.findById(senderId);
+        if (!senderUser) throw userNotExist;
+
+        // 4. check if sender blocked receiver (cache set)
+        const senderBlockedReceiver = await this.cacheProvider.sIsMember(`block:${senderId}`, receiverId);
+        if (senderBlockedReceiver) throw new AppError('You have blocked this user', 403);
+
+        // 5. check if receiver blocked sender (cache set)
+        const receiverBlockedSender = await this.cacheProvider.sIsMember(`block:${receiverId}`, senderId);
+        if (receiverBlockedSender) throw new AppError('This user has blocked you', 403);
+
+        // 6. check if already friends (cache set)
+        const alreadyFriends = await this.cacheProvider.sIsMember(`friends:${senderId}`, receiverId);
+        if (alreadyFriends) throw new AppError('You are already friends', 400);
+
+        // 7. check if already pending (cache)
+        const existingRequest = await this.cacheProvider.get(`friend-req:${senderId}:${receiverId}`);
+        if (existingRequest) throw alreadyFollowing;
+
+        // 8. create friend request in DB
+        await this.requestRepository.create({
+            senderId: new Types.ObjectId(senderId),
+            receiverId: new Types.ObjectId(receiverId),
+            status: 'pending',
+            createdAt: new Date(),
+        });
+
+        // 9. cache the pending request (30 days TTL)
+        await this.cacheProvider.set(`friend-req:${senderId}:${receiverId}`, 'pending', toSeconds(30, 'days'));
+
+        // 10. notify the receiver
+        await this.notificationService
+            .createNotification({
+                recipientId: receiverId,
+                senderId,
+                type: NotificationType.FOLLOW,
+                targetId: senderId,
+                targetType: 'User',
+            })
+            .catch((error) => console.error('Failed to create friend request notification', error));
+
+        return { requestSent: true };
     };
 
     // get followers

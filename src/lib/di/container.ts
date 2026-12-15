@@ -15,6 +15,9 @@ import { CommentRepository } from "../../app/comment/repositories/comment.reposi
 import { NotificationService } from "../../app/notification/services/notification.service";
 import { NotificationController } from "../../app/notification/controllers/notification.controller";
 import { NotificationRepository } from "../../app/notification/repositories/notification.repository";
+import { RequestRepository } from "../../app/user/repositories/request.repository";
+import { FriendListRepository } from "../../app/user/repositories/friend-list.repository";
+import { BlockListRepository } from "../../app/user/repositories/block-list.repository";
 import { s3CloudProvider } from "../cloud/init";
 import { cacheProvider } from "../cache/init";
 import { mailjetProvider, nodemailerProvider } from "../email/init";
@@ -47,6 +50,9 @@ container.registerSingleton(TOKENS.PostRepository,PostRepository);
 container.registerSingleton(TOKENS.AuthRepository,AuthRepository);
 container.registerSingleton(TOKENS.CommentRepository,CommentRepository);
 container.registerSingleton(TOKENS.NotificationRepository,NotificationRepository);
+container.registerSingleton(TOKENS.RequestRepository,RequestRepository);
+container.registerSingleton(TOKENS.FriendListRepository,FriendListRepository);
+container.registerSingleton(TOKENS.BlockListRepository,BlockListRepository);
 
 
 

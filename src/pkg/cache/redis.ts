@@ -62,7 +62,22 @@ export class RedisCacheProvider{
         await this.ensureConnected();
         return this.client.ttl(key);
     }
-
+    async sAdd(key: string, value: string) {
+        await this.ensureConnected();
+        return this.client.sadd(key, value);
+    }
+    async sRem(key: string, value: string) {
+        await this.ensureConnected();
+        return this.client.srem(key, value);
+    }
+    async sMember(key: string) {
+        await this.ensureConnected();
+        return this.client.smembers(key);
+    }
+    async sIsMember(key: string, value: string) {
+        await this.ensureConnected();
+        return this.client.sismember(key, value);
+    }
     async disconnect() {
         if (this.client.status === 'ready') {
             await this.client.quit();
