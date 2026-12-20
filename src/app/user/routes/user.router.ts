@@ -27,6 +27,9 @@ userRouter.delete('/delete-profile-picture', authGuard, userController.deletePro
 
 userRouter.get('/:id', authGuard, userController.getUserProfile);
 
+userRouter.patch('/friend-request/:requestId/accept', authGuard, userController.acceptFriendRequest);
+userRouter.patch('/friend-request/:requestId/decline', authGuard, userController.declineFriendRequest);
+
 
 
 

@@ -16,4 +16,8 @@ export class BlockListRepository extends AbstractRepository<IBlockList> {
     async findBlockedUsers(userId: string) {
         return BlockList.find({ userId }).select('blockedUser');
     }
+
+    async removeBlock(userId: string, blockedUser: string) {
+        return BlockList.deleteOne({ userId, blockedUser });
+    }
 }

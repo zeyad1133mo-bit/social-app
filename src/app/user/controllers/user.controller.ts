@@ -136,6 +136,24 @@ export class UserController {
             next(error);
         }
     }
+
+    acceptFriendRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.userService.acceptFriendRequest(req.params.requestId as string, req.user.sub);
+            res.json({ success: true, data: result });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    declineFriendRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.userService.declineFriendRequest(req.params.requestId as string, req.user.sub);
+            res.json({ success: true, data: result });
+        } catch (error) {
+            next(error);
+        }
+    }
 }
 
 

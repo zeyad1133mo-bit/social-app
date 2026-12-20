@@ -5,7 +5,7 @@ import { RequestRepository } from "../repositories/request.repository";
 import { FriendListRepository } from "../repositories/friend-list.repository";
 import { BlockListRepository } from "../repositories/block-list.repository";
 import { UpdateProfileDto } from "../dto/dto";
-import { userNotExist, cannotFollowYourself, alreadyFollowing, notFollowing } from "../error";
+import { userNotExist, cannotFollowYourself, alreadyFollowing, notFollowing, requestNotFound, notAuthorized, invalidRequestStatus, alreadyBlocked, cannotBlockYourself } from "../error";
 import { ICloudProvider } from "../../../pkg/cloud/cloud.interface";
 import { AppError } from "../../../lib/error/app-error";
 import { TOKENS } from "../../../lib/di/tokens";
@@ -185,6 +185,113 @@ export class UserService {
             .catch((error) => console.error('Failed to create friend request notification', error));
 
         return { requestSent: true };
+    };
+
+    // accept friend request
+    acceptFriendRequest = async (requestId: string, userId: string) => {
+        // 1. get the request
+        const request = await this.requestRepository.findById(requestId);
+        if (!request) throw requestNotFound;
+
+        // 2. check user is the receiver
+        if (request.receiverId.toString() !== userId) throw notAuthorized;
+
+        // 3. check status is pending
+        if (request.status !== 'pending') throw invalidRequestStatus;
+
+        // 4. update status to accepted
+        await this.requestRepository.findByIdAndUpdateStatus(requestId, 'accepted');
+
+        // 5. add to friend list (bidirectional)
+        await this.friendListRepository.create({
+            userId: new Types.ObjectId(request.senderId.toString()),
+            friendId: new Types.ObjectId(userId),
+            createdAt: new Date(),
+        });
+        await this.friendListRepository.create({
+            userId: new Types.ObjectId(userId),
+            friendId: new Types.ObjectId(request.senderId.toString()),
+            createdAt: new Date(),
+        });
+
+        // 6. update cache
+        await this.cacheProvider.sAdd(`friends:${request.senderId.toString()}`, userId);
+        await this.cacheProvider.sAdd(`friends:${userId}`, request.senderId.toString());
+        await this.cacheProvider.del(`friend-req:${request.senderId.toString()}:${userId}`);
+
+        // 7. notify the sender
+        await this.notificationService
+            .createNotification({
+                recipientId: request.senderId.toString(),
+                senderId: userId,
+                type: NotificationType.FOLLOW,
+                targetId: requestId,
+                targetType: 'User',
+            })
+            .catch((error) => console.error('Failed to create accept notification', error));
+
+        return { accepted: true };
+    };
+
+    // decline friend request
+    declineFriendRequest = async (requestId: string, userId: string) => {
+        // 1. get the request
+        const request = await this.requestRepository.findById(requestId);
+        if (!request) throw requestNotFound;
+
+        // 2. check user is the receiver
+        if (request.receiverId.toString() !== userId) throw notAuthorized;
+
+        // 3. check status is pending
+        if (request.status !== 'pending') throw invalidRequestStatus;
+
+        // 4. update status to declined
+        await this.requestRepository.findByIdAndUpdateStatus(requestId, 'declined');
+
+        // 5. clear cache
+        await this.cacheProvider.del(`friend-req:${request.senderId.toString()}:${userId}`);
+
+        return { declined: true };
+    };
+
+    // block user
+    blockUser = async (blockerId: string, blockedId: string) => {
+        // 1. check if user tries to block himself
+        if (blockerId === blockedId) throw cannotBlockYourself;
+
+        // 2. check blocked user existence
+        const blockedUser = await this.userRepository.findById(blockedId);
+        if (!blockedUser) throw userNotExist;
+
+        // 3. check blocker existence
+        const blockerUser = await this.userRepository.findById(blockerId);
+        if (!blockerUser) throw userNotExist;
+
+        // 4. check if already blocked (cache)
+        const alreadyBlockedCheck = await this.cacheProvider.sIsMember(`block:${blockerId}`, blockedId);
+        if (alreadyBlockedCheck) throw alreadyBlocked;
+
+        // 5. create block entry in DB
+        await this.blockListRepository.create({
+            userId: new Types.ObjectId(blockerId),
+            blockedUser: new Types.ObjectId(blockedId),
+            createdAt: new Date(),
+        });
+
+        // 6. cache the block
+        await this.cacheProvider.sAdd(`block:${blockerId}`, blockedId);
+
+        // 7. remove from friend list (both directions) + cache
+        await this.friendListRepository.removeFriendship(blockerId, blockedId);
+        await this.cacheProvider.sRem(`friends:${blockerId}`, blockedId);
+        await this.cacheProvider.sRem(`friends:${blockedId}`, blockerId);
+
+        // 8. remove pending friend requests (both directions) + cache
+        await this.requestRepository.deleteManyBySenderReceiver(blockerId, blockedId);
+        await this.cacheProvider.del(`friend-req:${blockerId}:${blockedId}`);
+        await this.cacheProvider.del(`friend-req:${blockedId}:${blockerId}`);
+
+        return { blocked: true };
     };
 
     // get followers

@@ -16,4 +16,9 @@ export class FriendListRepository extends AbstractRepository<IFriendList> {
     async findFriends(userId: string) {
         return FriendList.find({ userId }).select('friendId');
     }
+
+    async removeFriendship(userId: string, friendId: string) {
+        await FriendList.deleteOne({ userId, friendId });
+        await FriendList.deleteOne({ userId: friendId, friendId: userId });
+    }
 }

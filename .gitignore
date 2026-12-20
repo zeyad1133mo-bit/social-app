@@ -3,3 +3,4 @@ node_modules/
 dist/
 /src/lib/config/*.json
 /src/lib/config/social-app-3a7e5-firebase-adminsdk-fbsvc-ccf80cf092.json
+PROJECT_REFERENCE.md
