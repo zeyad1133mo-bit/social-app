@@ -48,6 +48,7 @@ export class NotificationService {
             target_id: new Types.ObjectId(data.targetId),
             target_type: data.targetType,
             is_read: false,
+            is_seen: false,
             created_at: new Date(),
         });
 
@@ -72,9 +73,23 @@ export class NotificationService {
         return notification;
     };
 
+    markAsSeen = async (notificationId: string, userId: string) => {
+        const notification = await this.notificationRepository.markAsSeen(notificationId, userId);
+        if (!notification) throw new AppError('Notification not found', 404);
+        return notification;
+    };
+
     markAllAsRead = async (userId: string) => this.notificationRepository.markAllAsRead(userId);
+
+    markAllAsSeen = async (userId: string) => this.notificationRepository.markAllAsSeen(userId);
 
     getUnreadCount = async (userId: string) => this.notificationRepository.countUnread(userId);
 
     deleteByTargets = async (targetIds: string[]) => this.notificationRepository.deleteByTargets(targetIds);
+
+    deleteNotification = async (notificationId: string, userId: string) => {
+        const result = await this.notificationRepository.deleteByIdAndRecipient(notificationId, userId);
+        if (!result) throw new AppError('Notification not found', 404);
+        return result;
+    };
 }

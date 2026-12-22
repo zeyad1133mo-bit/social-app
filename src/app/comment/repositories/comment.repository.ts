@@ -76,4 +76,12 @@ export class CommentRepository extends AbstractRepository<IComment> {
     async deleteById(commentId: string) {
         return Comment.findByIdAndDelete(commentId);
     }
+
+    async incrementCounter(commentId: string, field: string, amount: number) {
+        return Comment.findByIdAndUpdate(commentId, { $inc: { [field]: amount } });
+    }
+
+    async decrementCounter(commentId: string, field: string, amount: number) {
+        return Comment.findByIdAndUpdate(commentId, { $inc: { [field]: -amount } });
+    }
 }

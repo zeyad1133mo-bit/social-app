@@ -46,4 +46,31 @@ export class NotificationController {
             next(error);
         }
     };
+
+    markAsSeen = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const notification = await this.notificationService.markAsSeen(req.params.id as string, req.user.sub);
+            res.json({ success: true, data: notification });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    markAllAsSeen = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.notificationService.markAllAsSeen(req.user.sub);
+            res.json({ success: true, data: result });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    deleteNotification = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const result = await this.notificationService.deleteNotification(req.params.id as string, req.user.sub);
+            res.json({ success: true, data: result });
+        } catch (error) {
+            next(error);
+        }
+    };
 }

@@ -16,6 +16,7 @@ export interface INotification {
     target_id: Types.ObjectId;
     target_type: NotificationTargetType;
     is_read: boolean;
+    is_seen: boolean;
     created_at: Date;
 }
 
@@ -28,6 +29,7 @@ const schema = new Schema<INotification>(
         target_id: { type: Schema.Types.ObjectId, required: true },
         target_type: { type: String, enum: ['Post', 'Comment', 'User'], required: true },
         is_read: { type: Boolean, default: false },
+        is_seen: { type: Boolean, default: false },
         created_at: { type: Date, default: Date.now },
     },
     { versionKey: false }
@@ -35,5 +37,6 @@ const schema = new Schema<INotification>(
 
 schema.index({ recipient_id: 1, created_at: -1 });
 schema.index({ recipient_id: 1, is_read: 1 });
+schema.index({ recipient_id: 1, is_seen: 1 });
 
 export const Notification = model<INotification>('Notification', schema);

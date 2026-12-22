@@ -18,7 +18,7 @@ export class NotificationRepository extends AbstractRepository<INotification> {
                 .limit(limit)
                 .populate('sender_id', 'userName profilePicturePath'),
             Notification.countDocuments(filter),
-            Notification.countDocuments({ ...filter, is_read: false }),
+            Notification.countDocuments({ ...filter, is_seen: false }),
         ]);
         return { notifications, total, unread, page, limit, totalPages: Math.ceil(total / limit) };
     }
@@ -26,20 +26,36 @@ export class NotificationRepository extends AbstractRepository<INotification> {
     async markAsRead(id: string, recipientId: string) {
         return Notification.findOneAndUpdate(
             { _id: id, recipient_id: recipientId },
-            { is_read: true },
+            { is_read: true, is_seen: true },
+            { new: true }
+        );
+    }
+
+    async markAsSeen(id: string, recipientId: string) {
+        return Notification.findOneAndUpdate(
+            { _id: id, recipient_id: recipientId },
+            { is_seen: true, is_read: true },
             { new: true }
         );
     }
 
     async markAllAsRead(recipientId: string) {
-        return Notification.updateMany({ recipient_id: recipientId, is_read: false }, { is_read: true });
+        return Notification.updateMany({ recipient_id: recipientId, is_read: false }, { is_read: true, is_seen: true });
+    }
+
+    async markAllAsSeen(recipientId: string) {
+        return Notification.updateMany({ recipient_id: recipientId, is_seen: false }, { is_seen: true, is_read: true });
     }
 
     async countUnread(recipientId: string) {
-        return Notification.countDocuments({ recipient_id: recipientId, is_read: false });
+        return Notification.countDocuments({ recipient_id: recipientId, is_seen: false });
     }
 
     async deleteByTargets(targetIds: string[]) {
         return Notification.deleteMany({ target_id: { $in: targetIds } });
+    }
+
+    async deleteByIdAndRecipient(id: string, recipientId: string) {
+        return Notification.findOneAndDelete({ _id: id, recipient_id: recipientId });
     }
 }

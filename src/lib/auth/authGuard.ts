@@ -19,3 +19,13 @@ export function authGuard(req: Request, res: Response, next: NextFunction) {
     }
 
 }
+
+export const graphQlAuthGuard = (context: any) => {
+    const authorization = context.headers.authorization;
+    if (!authorization) throw new AppError('Authorization required', 403);
+    const token = authorization.split(' ')[1];
+    if (!token) throw new AppError('Token required', 403);
+
+    const payload = JWT.verify(token, env.jwt.accessSecret) as JwtPayload;
+    return payload;
+}

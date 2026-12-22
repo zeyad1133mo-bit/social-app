@@ -52,6 +52,10 @@ export class PostRepository extends AbstractRepository<IPost> {
         return this.incrementCounter(postId, 'commentsCount', -amount);
     }
 
+    async decrementCounter(postId: string, field: string, amount: number) {
+        return Post.findByIdAndUpdate(postId, { $inc: { [field]: -amount } });
+    }
+
     async incrementCounter(postId: string, field: string, amount: number) {
         return Post.findByIdAndUpdate(postId, { $inc: { [field]: amount } });
     }
